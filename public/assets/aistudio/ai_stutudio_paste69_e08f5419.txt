@@ -1,0 +1,60 @@
+This is a fresh cloned copy of the repository on a new account. My goal is to keep ONLY the CBEBirr app (cbebirr-plus.apk + Web UI/APIs) and the Messages app (CBEMessages.apk + SamsungMessages.apk + /messages Web UI/APIs), and completely remove the other apps so this project runs 100% independently on its own host URL, GitHub repository, and database.
+
+Before editing, please check all files carefully so nothing in CBEBirr or Messages breaks (especially Offline APK assets, SMS Sync, Receipt/QR links, Dual-PIN/USSD flows, and GitHub Actions APK builds).
+
+### New Target Configuration (Replace ALL old URLs/Repos with these):
+- New Host / Vercel URL: [PASTE YOUR NEW VERCEL URL, e.g. https://my-new-app.vercel.app]
+- New GitHub Repo (owner/repo): [PASTE YOUR NEW GITHUB REPO, e.g. newuser/new-repo]
+- New GitHub Branch: main
+- Same-phone co-installation (`applicationId` rename): [WRITE: "NO, keep existing package IDs" OR "YES, rename Android applicationId so it can be installed alongside the old app"]
+
+### Step-by-Step Changes Required:
+
+1. **Remove Unused Android Projects & Old APK Artifacts**:
+   - Delete unused Android project directories:
+     - `android-dashen/`
+     - `android-dialer/`
+     - `android-downloader/`
+     - `android-ram-control/`
+     - `android-support/`
+   - Keep ONLY:
+     - `android-cbebirr/` (`cbebirr-plus.apk`)
+     - `android/` (`CBEMessages.apk` and `SamsungMessages.apk`)
+   - Remove the deleted apps' APKs from `public/` (`dashen-superapp.apk`, `CBEDialer.apk`, `SamsungDialer.apk`, `CBESupport.apk`, `RamControl.apk`, `DownloadAPK.apk`) while keeping `cbebirr-plus.apk`, `CBEMessages.apk`, `SamsungMessages.apk`, `apk-version.json`, and `app-config.json`.
+
+2. **Remove Unused Web Routes & Components (Safely)**:
+   - Remove unused app routes and their unused UI components (Dashen, Dialer, Support, RamControl, Downloader) cleanly, ensuring zero broken imports across remaining files:
+     - Remove: `app/dashen`, `app/dashen-preview`, `app/dashen-receipt`, `app/dialer`, `app/dialer-ussd-preview`, `app/ram-control`, `app/support`, `app/download` (only remove `/download` if not needed; if keeping a minimal APK download link or API, keep it clean).
+   - **MUST KEEP intact**:
+     - `/` (`app/page.tsx` — CBEBirr main app)
+     - `/messages` & `/messages-preview` (Messages app)
+     - `/official-receipt`, `/aureceipt`, `/r` (CBE official receipt & short QR routes)
+     - All API routes under `app/api/` used by CBEBirr, Messages, Receipts, Owner/Device sync, SMS webhook, USSD, and APK status (`app/api/sms`, `app/api/receipt`, `app/api/device`, `app/api/apk-status`, `app/api/app-version`, `app/api/owner`, etc. — only remove API routes exclusively tied to Dashen/Dialer/Support/RamControl if safe).
+
+3. **Update Build Pipeline (`scripts/ci-build-apk.mjs` & `.github/workflows/build-apk.yml`)**:
+   - Update `scripts/ci-build-apk.mjs` and `.github/workflows/build-apk.yml` so CI ONLY builds, packages, verifies `build-stamp.txt`, uploads artifacts, commits, and publishes GitHub Releases for:
+     - `public/cbebirr-plus.apk`
+     - `public/CBEMessages.apk`
+     - `public/SamsungMessages.apk`
+     - `public/apk-version.json`
+   - Do NOT require or reference the deleted 6 APKs anywhere in `ci-build-apk.mjs`, `build-apk.yml`, `app/api/apk-status/route.ts`, or `lib/apkDownload.ts`.
+
+4. **Replace ALL Hardcoded Old Host URLs & Old GitHub Repo References**:
+   - Search the entire codebase for `paycbebirrcom.vercel.app`, `cbebirrplusbank.vercel.app`, `cbebirr-lovat.vercel.app`, and `ramidai69/Cbebirr-` and replace them with the New Host URL and New GitHub Repo above (and keep old domains blocked/migrated away from in SharedPreferences/localStorage sanitization so cached settings also point to the new host).
+   - Specifically verify and update all of these locations (plus any others found via grep):
+     - `public/app-config.json`
+     - `lib/apkDownload.ts`, `lib/sms-webhook.ts`, `lib/owner-types.ts`
+     - `app/api/apk-status/route.ts`, `app/api/receipt/download/route.ts`, `app/api/owner/telegram/setup/route.ts`
+     - `components/OtaAutoUpdater.tsx`, `components/CBEBirrFullscreenApp.tsx`
+     - `android-cbebirr/app/src/main/java/com/cbe/cbebirrtransfer/CallBridgeHelper.java`
+     - `scripts/cbe-native-call/com/cbe/cbebirrtransfer/CallBridgeHelper.java` (important: keep in sync with `android-cbebirr`!)
+     - `android/app/src/main/assets/messages.html`
+     - `android/app/src/main/java/com/cbebirr/messages/cbe/LocalMessageStore.kt`
+     - `android/app/src/main/java/com/cbebirr/messages/cbe/SmsSyncService.kt`
+
+5. **Set Up New Independent Database (Firebase + Postgres)**:
+   - Disconnect this workspace from the old Firebase project (`gen-lang-client-0770056331` / `ai-studio-cbebirr-9203f75d-7882-4fc9-97dc-fb5327d0b778`) by provisioning/configuring a brand-new Firebase project (`firebase-applet-config.json` and `firestore.rules`) for this new account.
+   - Ensure Postgres/Neon (`DATABASE_URL` / `NEON_DATABASE_URL`) reads strictly from environment variables with no old credentials hardcoded.
+
+6. **Verification**:
+   - Run `npm run lint` and `npm run build` (or `compile_applet` + `lint_applet`) after all edits and confirm 0 errors before finishing.
